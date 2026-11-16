@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Добавление и чтение из Firebase</title>
+</head>
+<body>
+    <h1>Управление данными в Realtime Database</h1>
+    
+    <!-- Форма для добавления -->
+    <input type="text" id="item-input" placeholder="Введите текст...">
+    <button id="add-btn">Добавить запись</button>
+
+    <h2>Список записей из базы:</h2>
+    <ul id="items-list">Загрузка...</ul>
+
+    <!-- Подключаем Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, push, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // Конфигурация вашего проекта 'realtime-datepase'
+        const firebaseConfig = {
+            apiKey: "ВАШ_API_KEY", // Укажите ваш Web API Key из настроек проекта
+            authDomain: "realtime-datepase.firebaseapp.com",
+            databaseURL: "https://realtime-datepase-default-rtdb.firebaseio.com",
+            projectId: "realtime-datepase",
+            storageBucket: "realtime-datepase.appspot.com",
+            messagingSenderId: "222361437974"
+        };
+
+        // Инициализация
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        
+        // Указываем узел 'items', куда будем записывать список
+        const itemsRef = ref(database, 'items');
+
+        // 1. ДОБАВЛЕНИЕ данных
+        document.getElementById('add-btn').addEventListener('click', () => {
+            const inputField = document.getElementById('item-input');
+            const textValue = inputField.value.trim();
+
+            if (textValue) {
+                // push() создает уникальный ID ключа для новой записи
+                push(itemsRef, {
+                    text: textValue,
+                    timestamp: Date.now()
+                })
+                .then(() => {
+                    inputField.value = ''; // Очищаем поле ввода
+                })
+                .catch((error) => console.error("Ошибка добавления:", error));
+            }
+        });
+
+        // 2. ЧТЕНИЕ данных в реальном времени
+        onValue(itemsRef, (snapshot) => {
+            const listElement = document.getElementById('items-list');
+            listElement.innerHTML = ''; // Очищаем список перед рендером
+
+            if (snapshot.exists()) {
+                snapshot.forEach((childSnapshot) => {
+                    const childData = childSnapshot.val();
+                    const li = document.createElement('li');
+                    li.textContent = childData.text;
+                    listElement.appendChild(li);
+                });
+            } else {
+                listElement.innerHTML = '<li>Список пуст</li>';
+            }
+        }, (error) => {
+            console.error("Ошибка чтения:", error);
+            document.getElementById('items-list').innerHTML = '<li>Ошибка доступа (проверьте Security Rules)</li>';
+        });
+    </script>
+</body>
+</html>
