@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auth - Firebase</title>
+    <title>Auth & Firestore - Firebase</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -36,7 +36,7 @@
 </head>
 <body>
 
-    <h2>Авторизация</h2>
+    <h2>Авторизация и Firestore</h2>
     <button id="login-btn">Войти через GitHub</button>
     <button id="google-btn">Войти через Google</button>
     <button id="logout-btn" style="display:none;">Выйти</button>
@@ -45,6 +45,8 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
         import { getAuth, signInWithPopup, signOut, GithubAuthProvider, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
+        // 1. Импортируем методы Firestore
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 
         const firebaseConfig = {
           apiKey: "AIzaSyCTHYy-w7Sc3PrxvOXvZsvho-k1iiJaF9I",
@@ -58,21 +60,50 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
+        // 2. Инициализируем базу данных
+        const db = getFirestore(app);
         
         const githubProvider = new GithubAuthProvider();
-        const googleProvider = new GoogleAuthProvider(); // Инициализация провайдера Google [2]
+        const googleProvider = new GoogleAuthProvider();
 
         const loginBtn = document.getElementById('login-btn');
         const googleBtn = document.getElementById('google-btn');
         const logoutBtn = document.getElementById('logout-btn');
         const userInfo = document.getElementById('user-info');
 
-        onAuthStateChanged(auth, (user) => {
+        // Функция записи данных
+        async function saveUserData(user) {
+            const userRef = doc(db, "users", user.uid);
+            await setDoc(userRef, {
+                name: user.displayName || 'Пользователь',
+                email: user.email,
+                lastLogin: new Date().toISOString()
+            }, { merge: true });
+        }
+
+        // Функция чтения данных
+        async function loadUserData(user) {
+            const userRef = doc(db, "users", user.uid);
+            const docSnap = await getDoc(userRef);
+            if (docSnap.exists()) {
+                console.log("Данные пользователя из Firestore:", docSnap.data());
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
             if (user) {
                 userInfo.textContent = `Привет, ${user.displayName || 'Пользователь'}!`;
                 loginBtn.style.display = 'none';
                 googleBtn.style.display = 'none';
                 logoutBtn.style.display = 'inline-block';
+
+                // 3. Вызываем чтение и запись при успешном входе
+                try {
+                    await saveUserData(user);
+                    await loadUserData(user);
+                } catch (error) {
+                    console.error("Ошибка при работе с Firestore:", error);
+                }
             } else {
                 userInfo.textContent = 'Вы не вошли в систему';
                 loginBtn.style.display = 'inline-block';
@@ -90,10 +121,10 @@
             }
         });
 
-        // Вход через Google [2]
+        // Вход через Google
         googleBtn.addEventListener('click', async () => {
             try {
-                await signInWithPopup(auth, googleProvider); // Авторизация через Google [2]
+                await signInWithPopup(auth, googleProvider);
             } catch (error) {
                 alert("Ошибка авторизации: " + error.message);
             }
@@ -108,43 +139,5 @@
             }
         });
     </script>
-<!-- Code injected by live-server -->
-<script>
-	// <![CDATA[  <-- For SVG support
-	if ('WebSocket' in window) {
-		(function () {
-			function refreshCSS() {
-				var sheets = [].slice.call(document.getElementsByTagName("link"));
-				var head = document.getElementsByTagName("head")[0];
-				for (var i = 0; i < sheets.length; ++i) {
-					var elem = sheets[i];
-					var parent = elem.parentElement || head;
-					parent.removeChild(elem);
-					var rel = elem.rel;
-					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
-						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
-						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
-					}
-					parent.appendChild(elem);
-				}
-			}
-			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
-			var address = protocol + window.location.host + window.location.pathname + '/ws';
-			var socket = new WebSocket(address);
-			socket.onmessage = function (msg) {
-				if (msg.data == 'reload') window.location.reload();
-				else if (msg.data == 'refreshcss') refreshCSS();
-			};
-			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
-				console.log('Live reload enabled.');
-				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
-			}
-		})();
-	}
-	else {
-		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
-	}
-	// ]]>
-</script>
 </body>
 </html>
